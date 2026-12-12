@@ -23,4 +23,18 @@ int main(int,char**argv){R=argv[1];char e[200]="";
  // files carried inside the app
  put("/luma/plugins/nimbus.3gx","PLUG"); put("/appfs/openpak/nimbus.3gx","PLUG2"); assert(Backup::install(e,200)); assert(Backup::stage(e,200)==1); assert(Backup::live()==1);
  assert(Backup::install(e,200)); assert(get("/luma/plugins/nimbus.3gx")=="PLUG2");
+ // retired friends patch: restores prior Pretendo original on upgrade and leaves unmanaged files alone
+ put("/3ds/openpak/system/friends.managed","OPENPAKFRD");
+ put("/3ds/openpak/system/friends.original","PRETENDOFRD");
+ put("/luma/sysmodules/0004013000003202.ips","OPENPAKFRD");
+ assert(Backup::stage(e,200)==1);
+ assert(get("/luma/sysmodules/0004013000003202.ips")=="PRETENDOFRD");
+ assert(get("/3ds/openpak/system/friends.managed")=="<none>");
+ assert(get("/3ds/openpak/system/friends.original")=="<none>");
+ // retired friends patch with absent marker: removes OpenPak copy cleanly
+ put("/3ds/openpak/system/friends.managed","OPENPAKFRD");
+ put("/3ds/openpak/system/friends.absent","");
+ put("/luma/sysmodules/0004013000003202.ips","OPENPAKFRD");
+ assert(Backup::stage(e,200)==1);
+ assert(get("/luma/sysmodules/0004013000003202.ips")=="<none>");
  puts("ok");}

@@ -7,4 +7,4 @@ servers for those names.
 
 ## Account selection
 
-The **OpenPak** card in the app selects the unofficial friend/account slot (`NASC_ENV_Test`) and installs the bundled OpenPak sysmodule, Miiverse, CA, and plugin files pointing at `account.openpak.org` / `nasc.openpak.org`. Selecting **Nintendo** restores the backed-up originals from `/3ds/openpak/system` and returns to `NASC_ENV_Prod`.
+The **OpenPak** card in the app selects friend/account slot 3 (`NASC_ENV_Dev`) and installs the bundled OpenPak sysmodule, Miiverse, CA, and plugin files pointing at `account.openpak.org` / `nasc.openpak.org` (`patches/http` rewrites `dev.nintendowifi.net` to `openpak.org` when `NASC_ENV_Dev` is active, leaving Nintendo on slot 1 / `NASC_ENV_Prod` and Pretendo on slot 2 / `NASC_ENV_Test` untouched). Selecting **Nintendo** restores the backed-up originals from `/3ds/openpak/system` and returns to `NASC_ENV_Prod`.

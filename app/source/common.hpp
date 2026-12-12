@@ -13,10 +13,13 @@
 #define NIMBUS_UPDATE_PATH "/3ds/nimbus/update"
 
 enum class NascEnvironment : u8 {
-	NASC_ENV_Prod = 0, // nintendo
-	NASC_ENV_Test = 1, // pretendo
-	NASC_ENV_Dev = 2
+	NASC_ENV_Prod = 0, // nintendo (slot 1)
+	NASC_ENV_Test = 1, // pretendo (slot 2)
+	NASC_ENV_Dev = 2   // openpak  (slot 3)
 };
+
+constexpr NascEnvironment OPENPAK_ENV = NascEnvironment::NASC_ENV_Dev;
+constexpr u8 OPENPAK_ACCOUNT_ID = 3; // static_cast<u8>(OPENPAK_ENV) + 1
 
 enum class CFWSystemInfoField : s32 {
 	FirmwareVersion = 0,

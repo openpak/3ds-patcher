@@ -45,12 +45,14 @@ int main()
 	// Initialize the scene
 	sceneInit();
 
-	// set button selected and current account to nasc environment
+	// set current account to nasc environment; highlight the active card or OpenPak if on another slot (e.g. Pretendo's test slot)
 	u8 nascEnvironment, nfsType, nfsNo;
 	FRD_GetServerTypes(&nascEnvironment, &nfsType, &nfsNo);
 	
-	mainStruct.buttonSelected = static_cast<NascEnvironment>(nascEnvironment);
-	mainStruct.currentAccount = mainStruct.buttonSelected;
+	mainStruct.currentAccount = static_cast<NascEnvironment>(nascEnvironment);
+	mainStruct.buttonSelected = mainStruct.currentAccount == NascEnvironment::NASC_ENV_Prod
+		? NascEnvironment::NASC_ENV_Prod
+		: OPENPAK_ENV;
 
 	// NULL-terminate string
 	mainStruct.errorString[0] = 0;

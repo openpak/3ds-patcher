@@ -34,13 +34,14 @@ mkdir -p app/romfs/openpak
 cp plugin/plugin.3gx app/romfs/openpak/nimbus.3gx
 cp patches/miiverse/juxt-prod.pem app/romfs/openpak/
 # The game and sysmodule IPS patches always travel inside the app.
+# friends (0004013000003202) is omitted: patches/http rewrites dev.nintendowifi.net -> openpak.org
+# for NASC_ENV_Dev, leaving any Pretendo NASC_ENV_Test friends patch untouched.
 romfs_emit() { # module dir, then every title id it patches
     local d=$1; shift
     [ -f "patches/$d/out/code.ips" ] || { echo "missing patches/$d/out/code.ips" >&2; exit 1; }
     for t in "$@"; do cp "patches/$d/out/code.ips" "app/romfs/openpak/$t.ips"; done
 }
 romfs_emit act      0004013000003802
-romfs_emit friends  0004013000003202
 romfs_emit http     0004013000002902
 romfs_emit socket   0004013000002E02
 romfs_emit ssl      0004013000002F02
@@ -48,7 +49,6 @@ romfs_emit miiverse 000400300000BC02 000400300000BD02 000400300000BE02
 
 for f in \
     0004013000003802.ips \
-    0004013000003202.ips \
     0004013000002902.ips \
     0004013000002E02.ips \
     0004013000002F02.ips \
@@ -78,7 +78,6 @@ emit() { # module dir, then every title id it patches
     for t in "$@"; do cp "patches/$d/out/code.ips" "$UPDATE/$t.ips"; done
 }
 emit act      0004013000003802
-emit friends  0004013000003202
 emit http     0004013000002902
 emit socket   0004013000002E02
 emit ssl      0004013000002F02

@@ -22,7 +22,6 @@ namespace {
 struct Item { const char *key, *target, *source; };
 const Item items[] = {
     {"act",       "/luma/sysmodules/0004013000003802.ips", "0004013000003802.ips"},
-    {"friends",   "/luma/sysmodules/0004013000003202.ips", "0004013000003202.ips"},
     {"http",      "/luma/sysmodules/0004013000002902.ips", "0004013000002902.ips"},
     {"socket",    "/luma/sysmodules/0004013000002E02.ips", "0004013000002E02.ips"},
     {"ssl",       "/luma/sysmodules/0004013000002F02.ips", "0004013000002F02.ips"},
@@ -32,7 +31,13 @@ const Item items[] = {
     {"plugin",    "/luma/plugins/nimbus.3gx",              "nimbus.3gx"},
     {"juxt",      "/3ds/juxt-prod.pem",                    "juxt-prod.pem"},
 };
+// Files managed by earlier releases (v2.2.2) that OpenPak no longer patches.
+// Restored from backup on upgrade so any pre-existing Pretendo patch is preserved.
+const Item retired[] = {
+    {"friends",   "/luma/sysmodules/0004013000003202.ips", "0004013000003202.ips"},
+};
 const size_t N = sizeof(items) / sizeof(items[0]);
+const size_t N_RETIRED = sizeof(retired) / sizeof(retired[0]);
 std::string sd(const char *p) { return std::string(SD_ROOT) + p; }
 const char *CHANGED = "System files changed; originals kept in " OPENPAK_STATE_DIR;
 
@@ -117,6 +122,33 @@ int stage(char *err, size_t errlen) {
             ++changed;
         }
         if (src == from_sd) std::remove(src);
+    }
+    for (size_t i = 0; i < N_RETIRED; ++i) {
+        Paths p = paths(retired[i]);
+        std::string t = sd(retired[i].target);
+        char from_sd[260];
+        snprintf(from_sd, sizeof(from_sd), SD_ROOT NIMBUS_UPDATE_PATH "/%s", retired[i].source);
+        if (exists(from_sd)) std::remove(from_sd);
+
+        if (!exists(p.managed) && !exists(p.previous) && !exists(p.original) && !exists(p.absent)) continue;
+        if (exists(t.c_str()) && ours(t, p.managed, p.previous)) {
+            if (exists(p.original)) {
+                if (!copy(p.original, t.c_str())) {
+                    snprintf(err, errlen, "Could not restore %s", retired[i].key);
+                    return -1;
+                }
+                ++changed;
+            } else if (exists(p.absent)) {
+                std::remove(t.c_str());
+                ++changed;
+            }
+        }
+        if (!exists(t.c_str()) || !ours(t, p.managed, p.previous)) {
+            std::remove(p.managed);
+            std::remove(p.previous);
+            std::remove(p.original);
+            std::remove(p.absent);
+        }
     }
     return changed;
 }

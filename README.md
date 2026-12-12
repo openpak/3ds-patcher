@@ -15,10 +15,10 @@ OpenPak's 3DS Patcher.
 ## What it does
 
 - Switches a custom-firmware 3DS between Nintendo's servers and OpenPak's, and back: pick **Nintendo** or **OpenPak**, then reboot.
-- Keeps Nintendo's account and OpenPak's account in separate friend slots, so switching never deletes either.
-- Installs the OpenPak plugin (`nimbus.3gx`), the OpenPak CA (`juxt-prod.pem`), and all eight sysmodule and Miiverse `.ips` patches directly from inside the app. Anything it replaces is backed up as `<name>.original` in `/3ds/openpak/system`, and selecting Nintendo puts the exact original back.
+- Keeps Nintendo's account (slot 1, `prod`), Pretendo's account (slot 2, `test`), and OpenPak's account (slot 3, `dev`) in separate friend/ACT slots, so switching never overwrites or unlinks another network's account.
+- Installs the OpenPak plugin (`nimbus.3gx`), the OpenPak CA (`juxt-prod.pem`), and all seven OpenPak sysmodule and Miiverse `.ips` patches directly from inside the app. Anything it replaces is backed up as `<name>.original` in `/3ds/openpak/system`, and selecting Nintendo puts the exact original back.
 - The app carries those files inside itself, so a new CIA is a full update: the first start applies them and offers a reboot.
-- Under the hood: the HTTP, socket (NNCS), account, friends and Miiverse patches swap `nintendo.net` / `nintendowifi.net` for the same-length `openpak.org`, and the SSL patch disables root-CA verification for those names.
+- Under the hood: the HTTP, socket (NNCS), account and Miiverse patches redirect `NASC_ENV_Dev` traffic (`dev.nintendowifi.net`, `nintendo.net`, `nintendowifi.net`) to `openpak.org`, and the SSL patch disables root-CA verification for those names.
 
 ## Install
 
@@ -33,7 +33,7 @@ Needs Luma3DS 13 or newer with "Enable loading external FIRMs and modules" and "
 
     docker/build.sh
 
-`patches/build-ips.py` builds all six IPS patch sets clean-room via two-pass `armips` assembly without decrypted sysmodule dumps. `tests/run.sh` checks the backup and rollback rules on the host.
+`patches/build-ips.py` builds the five OpenPak IPS patch sets clean-room via two-pass `armips` assembly without decrypted sysmodule dumps. `tests/run.sh` checks the backup and rollback rules on the host.
 
 ## Docs
 

@@ -1,6 +1,6 @@
 name: release
 
-# Tag vX.Y.Z and this builds the plugin, all 8 IPS patches (clean-room via
+# Tag vX.Y.Z and this builds the plugin, all 7 OpenPak IPS patches (clean-room via
 # patches/build-ips.py), and the app (nimbus.cia + nimbus.3dsx) with all patches
 # and the plugin bundled in RomFS, then attaches them to a GitHub Release.
 on:

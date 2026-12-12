@@ -3,6 +3,14 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v2.2.3 — 2026-12-12
+
+- Moved OpenPak from `NASC_ENV_Test` (friend slot 2, shared with Pretendo) to `NASC_ENV_Dev` (friend slot 3), so Nintendo (slot 1), Pretendo (slot 2), and OpenPak (slot 3) coexist cleanly without loading or unlinking Pretendo's account.
+- Updated `patches/http` to match `NASC_ENV_Dev` (`r0 == 3`) and rewrite `dev.nintendowifi.net` → `openpak.org` before `nintendowifi.net`, routing `https://nasc.dev.nintendowifi.net/ac` directly to `https://nasc.openpak.org/ac`.
+- Tightened `patches/act` to redirect `NASC_ENV_Dev` (`r0 == 2`) specifically to `https://account.openpak.org/v1/api/`.
+- Retired the `friends` (`0004013000003202.ips`) patch from the OpenPak bundle (and restored any prior backed-up `friends.original` on upgrade from v2.2.2) so Pretendo's `NASC_ENV_Test` URL patch is untouched.
+- Fixed `MainUI::createAccount` to pass the resolved ACT slot index (instead of `friend_account_id`) to `ACTA_UnbindServerAccount`, updated `KEY_X` unlink and Azahar URL rules for slot 3 / `dev.nintendowifi.net`, and handled booting from `NASC_ENV_Test` cleanly in the UI.
+
 ## v2.2.2 — 2026-12-12
 
 - Bundled all 8 OpenPak sysmodule and Miiverse `.ips` patches directly inside `nimbus.cia` and `nimbus.3dsx` in CI releases via the clean-room two-pass IPS builder (`patches/build-ips.py`), so selecting **OpenPak** overwrites and backs up any prior Pretendo `.ips` patches.

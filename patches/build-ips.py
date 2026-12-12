@@ -14,7 +14,10 @@ import struct
 import subprocess
 import tempfile
 
-MODULES = ("act", "friends", "http", "socket", "ssl", "miiverse")
+# friends (0004013000003202) is intentionally omitted: OpenPak uses NASC_ENV_Dev
+# (slot 3) and patches/http rewrites dev.nintendowifi.net -> openpak.org directly,
+# leaving Pretendo's NASC_ENV_Test (0x16129a) patch untouched.
+MODULES = ("act", "http", "socket", "ssl", "miiverse")
 SYNTHETIC_SIZE = 0x300000  # 3 MiB; covers vaddr up to 0x400000 (past 0x38E0xx)
 IPS_EOF_OFFSET = 0x454F46
 MAX_IPS_CHUNK = 0xFFFF

@@ -90,10 +90,12 @@ replace_function_addr equ 0x11AA70
 		sub     sp, sp, #0x28
 		str     r0, [r11, #-0x28] ; store r0 (our char* we are replacing string stuff on) into stack -0x28
 		bl      get_nasc_environment ; get the nasc environment
-		cmp     r0, #2 ; check if r0 is 2
+		cmp     r0, #3 ; check if r0 is 3 (NASC_ENV_Dev + 1)
 		bne     handle_replacements_end ; if it isnt, skip the replacements
 
 		; else, run the replacements
+		ldr     r3, =target0
+		str     r3, [r11, #-0x18] ; store dev.nintendowifi.net into stack -0x18
 		ldr     r3, =target1
 		str     r3, [r11, #-0x8] ; store the just loaded target1 into stack -0x8
 		ldr     r3, =target2
@@ -103,6 +105,11 @@ replace_function_addr equ 0x11AA70
 		ldr     r3, =replacementPretendo 
 		str     r3, [r11, #-0x14] ; store the just loaded replacementPretendo into stack -0x14
 		
+		; Match dev.nintendowifi.net first so nasc.dev.nintendowifi.net becomes nasc.openpak.org
+		ldr     r2, [r11, #-0x14] ; load replacementPretendo into r2
+		ldr     r1, [r11, #-0x18] ; load target0 into r1
+		ldr     r0, [r11, #-0x28] ; load our char* back into r0
+		bl      find_and_replace
 		ldr     r2, [r11, #-0x14] ; load replacementPretendo into r2
 		ldr     r1, [r11, #-0x8] ; load target1 into r1
 		ldr     r0, [r11, #-0x28] ; load our char* back into r0
@@ -131,6 +138,9 @@ replace_function_addr equ 0x11AA70
 	frdu_name:
 		.asciiz "frd:u"
 		
+	target0:
+		.asciiz "dev.nintendowifi.net"
+
 	target1:
 		.asciiz "nintendowifi.net"
 	

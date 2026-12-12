@@ -12,8 +12,8 @@ set_base_account_url equ 0x10ed48
       bl frd_get_server_types
       mov r0, sp
       ldrb r0, [r0]
-      cmp r0, #0x0
-      bne @set_unofficial_url
+      cmp r0, #0x2 ; NASC_ENV_Dev (OpenPak slot 3)
+      beq @set_unofficial_url
       @set_official_url:
         adr r1, official_url
         b @end

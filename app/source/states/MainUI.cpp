@@ -104,8 +104,16 @@ Result MainUI::createAccount(MainStruct *mainStruct, u8 friend_account_id, NascE
         return rc;
     }
 
-    // Reset the act account
-    handleResult(ACTA_UnbindServerAccount(friend_account_id, true), mainStruct, "Reset account");
+    // Reset the ACT server binding on the actual ACT account slot (not friend_account_id,
+    // which differs from the ACT slot index when friend slot 2 was never created).
+    u32 act_account_index = 0;
+    handleResult(ACT_GetAccountIndexOfFriendAccountId(&act_account_index, friend_account_id), mainStruct, "Get ACT account ID");
+    if (R_FAILED(rc)) {
+        return rc;
+    }
+    if (act_account_index != 0) {
+        handleResult(ACTA_UnbindServerAccount(act_account_index, true), mainStruct, "Reset account");
+    }
 
     return rc;
 }
@@ -119,7 +127,10 @@ Result MainUI::handleAzahar(u8 friend_account_id) {
         return 0;
     }
 
-    std::array<std::string, 3> patterns = {{
+    // dev.nintendowifi.net must come before nintendowifi.net so nasc.dev.nintendowifi.net
+    // rewrites directly to nasc.openpak.org (Azahar stops at the first matching rule).
+    std::array<std::string, 4> patterns = {{
+        {"dev\\.nintendowifi\\.net"},
         {"nintendowifi\\.net"},
         {"nintendo\\.net"},
         {"pokemon-gl\\.com"}
@@ -127,38 +138,21 @@ Result MainUI::handleAzahar(u8 friend_account_id) {
     const std::string replacement = "openpak.org";
 
     Result res = httpcInit(0x1000);
-    if (friend_account_id == 2) {
-        // Register OpenPak replacement URLs
-        if (R_SUCCEEDED(res)) {
-            for (const auto& pattern : patterns) {
-                res = HTTPC_Azahar_RegisterURLReplacement(pattern.c_str(), replacement.c_str(), pattern.size(), replacement.size());
-                if (R_FAILED(res)) {
-                    // If the rule already exists clear it and register again
-                    if (res == MAKERESULT(RL_STATUS, RS_INVALIDARG, RM_HTTP, RD_ALREADY_EXISTS)) {
-                        res = HTTPC_Azahar_UnregisterURLReplacement(pattern.c_str(), pattern.size());
-                        if (R_FAILED(res)) {
-                            break;
-                        }
-                        res = HTTPC_Azahar_RegisterURLReplacement(pattern.c_str(), replacement.c_str(), pattern.size(), replacement.size());
-                        if (R_FAILED(res)) {
-                            break;
-                        }
-                    } else {
-                        break;
-                    }
-                }
-            }
-        }
-    } else {
-        // Unregister OpenPak replacement URLs
+    if (R_SUCCEEDED(res)) {
+        // Clear any existing rules first so rule priority order is always deterministic.
         for (const auto& pattern : patterns) {
             res = HTTPC_Azahar_UnregisterURLReplacement(pattern.c_str(), pattern.size());
             if (R_FAILED(res)) {
                 break;
-            } else {
-                // Result may have a non-failure info value indicating that the pattern
-                // was not registered, clear it.
-                res = 0;
+            }
+            res = 0;
+        }
+        if (R_SUCCEEDED(res) && friend_account_id == OPENPAK_ACCOUNT_ID) {
+            for (const auto& pattern : patterns) {
+                res = HTTPC_Azahar_RegisterURLReplacement(pattern.c_str(), replacement.c_str(), pattern.size(), replacement.size());
+                if (R_FAILED(res)) {
+                    break;
+                }
             }
         }
     }
@@ -175,14 +169,14 @@ Result MainUI::handleAzahar(u8 friend_account_id) {
 
 void MainUI::migrateAccount(MainStruct *mainStruct) {
     Result rc = 0;
-    u32 pretendo_account_index = 0;
+    u32 openpak_account_index = 0;
     // Logs won't override any previous errors
-    handleResult(ACT_GetAccountIndexOfFriendAccountId(&pretendo_account_index, 2), mainStruct, "Get account for migration");
-    if (pretendo_account_index != 0) {
+    handleResult(ACT_GetAccountIndexOfFriendAccountId(&openpak_account_index, OPENPAK_ACCOUNT_ID), mainStruct, "Get account for migration");
+    if (openpak_account_index != 0) {
         bool is_commited = false;
-        handleResult(ACT_GetAccountInfo(&is_commited, sizeof(bool), pretendo_account_index, INFO_TYPE_IS_COMMITTED), mainStruct, "Get account commit status");
+        handleResult(ACT_GetAccountInfo(&is_commited, sizeof(bool), openpak_account_index, INFO_TYPE_IS_COMMITTED), mainStruct, "Get account commit status");
         if (!is_commited) {
-            handleResult(ACTA_CommitConsoleAccount(pretendo_account_index), mainStruct, "Commit account");
+            handleResult(ACTA_CommitConsoleAccount(openpak_account_index), mainStruct, "Commit account");
         }
     }
 }
@@ -320,11 +314,14 @@ static void drawCard(MainStruct *m, NascEnvironment env, const char *label) {
     DrawText(CARD_X[idx] + CARD_W / 2, CARD_Y + 30, 0.8f, selected ? COLOR_STRONG : COLOR_INK, C2D_AlignCenter, label);
     if (active)
         DrawText(CARD_X[idx] + CARD_W / 2, CARD_Y + 66, 0.5f,
-                 env == NascEnvironment::NASC_ENV_Test ? COLOR_OK : COLOR_WARN, C2D_AlignCenter, "Active");
+                 env == OPENPAK_ENV ? COLOR_OK : COLOR_WARN, C2D_AlignCenter, "Active");
 }
 
-static void drawPill(bool openpak) {
-    const char *label = openpak ? "OPENPAK" : "NINTENDO";
+static void drawPill(NascEnvironment current) {
+    bool openpak = current == OPENPAK_ENV;
+    const char *label = openpak ? "OPENPAK"
+                      : current == NascEnvironment::NASC_ENV_Prod ? "NINTENDO"
+                      : "TEST SLOT";
     u32 fg = openpak ? COLOR_OK : COLOR_WARN;
     float w = 92, x = 400 - 12 - w, y = 40;
     DrawBox(x, y, w, 22, 0.3f, openpak ? COLOR_OK_BG : COLOR_WARN_BG, fg, 1);
@@ -339,7 +336,7 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
         mainStruct->updateChecked = true;
         char err[160] = "";
         int changed = Backup::stage(err, sizeof(err));
-        bool onOpenPak = mainStruct->currentAccount == NascEnvironment::NASC_ENV_Test;
+        bool onOpenPak = mainStruct->currentAccount == OPENPAK_ENV;
         if (changed > 0) migrateAccount(mainStruct);
         if (changed < 0 || mainStruct->errorString[0] != 0) {
             if (changed < 0) LOGF_NIMBUS_ERROR(mainStruct, "%s", err);
@@ -349,7 +346,9 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
             else
                 LOGF_NIMBUS_ERROR(mainStruct, "%s", err);
         } else if (changed > 0) {
-            mainStruct->status = "OpenPak files updated. They install when you select OpenPak.";
+            mainStruct->status = mainStruct->currentAccount == NascEnvironment::NASC_ENV_Test
+                ? "OpenPak moved to dev slot (3). Select OpenPak to switch."
+                : "OpenPak files updated. They install when you select OpenPak.";
         }
         std::remove(NIMBUS_UPDATE_PATH "/update.txt");
     }
@@ -379,15 +378,13 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
         }
     }
 
-    bool onOpenPak = mainStruct->currentAccount == NascEnvironment::NASC_ENV_Test;
-
     // Top screen: the status screen.
     C2D_SceneBegin(top_screen);
     DrawVersionString();
     C2D_DrawSprite(&mainStruct->top);
     DrawText(86, 14, 0.8f, COLOR_STRONG, C2D_AlignLeft, "OpenPak 3DS Patcher");
     DrawText(88, 40, 0.5f, COLOR_MUTED, C2D_AlignLeft, "Network selector");
-    drawPill(onOpenPak);
+    drawPill(mainStruct->currentAccount);
     C2D_DrawRectSolid(12, 76, 0.3f, 376, 1, COLOR_LINE);
 
     float y = 90;
@@ -396,6 +393,9 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
         y += 56;
     } else if (!mainStruct->status.empty()) {
         DrawText(12, y, 0.5f, COLOR_INK, C2D_AlignLeft | C2D_WordWrap, mainStruct->status);
+        y += 36;
+    } else if (mainStruct->currentAccount == NascEnvironment::NASC_ENV_Test) {
+        DrawText(12, y, 0.5f, COLOR_MUTED, C2D_AlignLeft | C2D_WordWrap, "On test slot (2). Select OpenPak (slot 3) or Nintendo.");
         y += 36;
     } else {
         DrawText(12, y, 0.5f, COLOR_MUTED, C2D_AlignLeft, "Changes apply at boot.");
@@ -412,7 +412,7 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
     C2D_SceneBegin(bottom_screen);
     DrawText(160, 14, 0.5f, COLOR_MUTED, C2D_AlignCenter, "Select a network");
     drawCard(mainStruct, NascEnvironment::NASC_ENV_Prod, "Nintendo");
-    drawCard(mainStruct, NascEnvironment::NASC_ENV_Test, "OpenPak");
+    drawCard(mainStruct, OPENPAK_ENV, "OpenPak");
     DrawText(160, 168, 0.42f, COLOR_MUTED, C2D_AlignCenter, "Y: Launch plugin    X: Unlink OpenPak account");
     DrawText(160, 196, 0.5f, COLOR_INK, C2D_AlignCenter, "A: Select    B: Exit");
     drawPrompt(mainStruct);
@@ -425,13 +425,13 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
     if (kDown & KEY_TOUCH) {
         for (int idx = 0; idx < 2; idx++) {
             if (touch.px >= CARD_X[idx] && touch.px <= CARD_X[idx] + CARD_W && touch.py >= CARD_Y && touch.py <= CARD_Y + CARD_H) {
-                mainStruct->buttonSelected = idx == 0 ? NascEnvironment::NASC_ENV_Prod : NascEnvironment::NASC_ENV_Test;
+                mainStruct->buttonSelected = idx == 0 ? NascEnvironment::NASC_ENV_Prod : OPENPAK_ENV;
                 mainStruct->buttonWasPressed = true;
             }
         }
     }
     else if (kDown & (KEY_LEFT | KEY_RIGHT)) {
-        mainStruct->buttonSelected = mainStruct->buttonSelected == NascEnvironment::NASC_ENV_Test ? NascEnvironment::NASC_ENV_Prod : NascEnvironment::NASC_ENV_Test;
+        mainStruct->buttonSelected = mainStruct->buttonSelected == OPENPAK_ENV ? NascEnvironment::NASC_ENV_Prod : OPENPAK_ENV;
     }
 
     if (kDown & KEY_A) mainStruct->buttonWasPressed = true;
@@ -439,7 +439,7 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
     if (kDown & KEY_X) {
         mainStruct->errorString[0] = 0;
         mainStruct->status.clear();
-        retPNID = ACT_GetAccountIndexOfFriendAccountId(&pnidAccountSlot, 2);
+        retPNID = ACT_GetAccountIndexOfFriendAccountId(&pnidAccountSlot, OPENPAK_ACCOUNT_ID);
         if (R_FAILED(retPNID)) {
             LOGF_NIMBUS_ERROR(mainStruct, "ACT_GetAccountIndexOfFriendAccountId failed with error code %08lx", retPNID);
         } else if (pnidAccountSlot == 0) {
@@ -467,7 +467,7 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
         mainStruct->errorString[0] = 0;
         mainStruct->status.clear();
 
-        bool wantOpenPak = mainStruct->buttonSelected == NascEnvironment::NASC_ENV_Test;
+        bool wantOpenPak = mainStruct->buttonSelected == OPENPAK_ENV;
         bool again = mainStruct->currentAccount == mainStruct->buttonSelected;
         const char *name = wantOpenPak ? "OpenPak" : "Nintendo";
         char err[160] = "";
@@ -479,9 +479,9 @@ bool MainUI::drawUI(MainStruct *mainStruct, C3D_RenderTarget* top_screen, C3D_Re
             rc = unloadAccount(mainStruct);
             if (R_SUCCEEDED(rc)) {
                 rc = switchAccounts(mainStruct, accountId);
-                if (rc == ResultFPDLocalAccountNotExists && accountId == 2) {
+                if (rc == ResultFPDLocalAccountNotExists && accountId == OPENPAK_ACCOUNT_ID) {
                     memset(mainStruct->errorString, 0, 256);
-                    rc = createAccount(mainStruct, accountId, NascEnvironment::NASC_ENV_Test);
+                    rc = createAccount(mainStruct, accountId, OPENPAK_ENV);
                 }
             }
             if (R_SUCCEEDED(rc)) {
