@@ -1,9 +1,8 @@
 name: release
 
-# Tag vX.Y.Z and this builds the app and plugin in the toolchain image and
-# attaches them to a GitHub Release. The six IPS patches are not built here:
-# they need decrypted sysmodule code that only a real 3DS can provide
-# (DECOMPRESSING.md), so patch builds stay local — see docker/build.sh.
+# Tag vX.Y.Z and this builds the plugin, all 8 IPS patches (clean-room via
+# patches/build-ips.py), and the app (nimbus.cia + nimbus.3dsx) with all patches
+# and the plugin bundled in RomFS, then attaches them to a GitHub Release.
 on:
   push:
     tags: ['v*.*.*']
@@ -17,6 +16,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - run: TMPDIR=/var/tmp ./tests/run.sh
       - run: docker build -f docker/tools.Dockerfile -t builder .
       - run: docker run --rm -v "$PWD":/src builder bash /src/docker/build-inner.sh
       - name: Collect release files

@@ -7,6 +7,4 @@ servers for those names.
 
 ## Account selection
 
-The "Pretendo" button in the app is the OpenPak path: the same unofficial-environment
-selection, pointed at `account.openpak.org` / `nasc.openpak.org` by the patches. The
-on-screen Pretendo artwork is upstream's and has not been renamed.
+The **OpenPak** card in the app selects the unofficial friend/account slot (`NASC_ENV_Test`) and installs the bundled OpenPak sysmodule, Miiverse, CA, and plugin files pointing at `account.openpak.org` / `nasc.openpak.org`. Selecting **Nintendo** restores the backed-up originals from `/3ds/openpak/system` and returns to `NASC_ENV_Prod`.

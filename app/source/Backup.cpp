@@ -21,8 +21,8 @@
 namespace {
 struct Item { const char *key, *target, *source; };
 const Item items[] = {
-    {"act",       "/luma/sysmodules/0004013000003202.ips", "0004013000003202.ips"},
-    {"friends",   "/luma/sysmodules/0004013000003802.ips", "0004013000003802.ips"},
+    {"act",       "/luma/sysmodules/0004013000003802.ips", "0004013000003802.ips"},
+    {"friends",   "/luma/sysmodules/0004013000003202.ips", "0004013000003202.ips"},
     {"http",      "/luma/sysmodules/0004013000002902.ips", "0004013000002902.ips"},
     {"socket",    "/luma/sysmodules/0004013000002E02.ips", "0004013000002E02.ips"},
     {"ssl",       "/luma/sysmodules/0004013000002F02.ips", "0004013000002F02.ips"},

@@ -3,6 +3,13 @@
 Generated from git history on 2026-09-15. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v2.2.2 — 2026-12-12
+
+- Bundled all 8 OpenPak sysmodule and Miiverse `.ips` patches directly inside `nimbus.cia` and `nimbus.3dsx` in CI releases via the clean-room two-pass IPS builder (`patches/build-ips.py`), so selecting **OpenPak** overwrites and backs up any prior Pretendo `.ips` patches.
+- Pinned `3gxtool` (`v1.3`, `57e3160a`) and `CTRPluginFramework` (`49607a98`) in `docker/tools.Dockerfile` so `nimbus.3gx` emits `3GX$0002` compatible with Luma3DS 13.0–13.5 (fixes `"Outdated plugin loader"`).
+- Replaced the Miiverse root CA (`juxt-prod.pem` / `rootca.der`) with the OpenPak Network CA.
+- Fixed swapped `"act"` / `"friends"` backup keys in `app/source/Backup.cpp` and enabled recursive submodule checkout in GitHub Actions so `patches/ssl` is built in CI.
+
 ## v2.2.0 — 2026-11-04
 
 - The app is **OpenPak 3DS Patcher**: one status screen with the same flow and wording as the Switch Patcher
